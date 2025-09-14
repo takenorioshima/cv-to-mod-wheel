@@ -5,7 +5,7 @@ const int CV_PIN_TIP = A0;
 const int CV_PIN_RING = 4;
 const int MANUAL_MOD_POT_PIN = A1;
 const int CV_GAIN_POT_PIN = A2;
-
+const int LED_PIN = 9;
 const int RX_PIN = 2;
 const int TX_PIN = 3;
 const int MIDI_CH = 1;
@@ -16,34 +16,43 @@ MIDI_CREATE_INSTANCE(SoftwareSerial, softSerial, midiA);
 unsigned long lastCvReadAt = 0;
 unsigned long readDuration = 10;
 
-const float CV_GAIN_MIN = 1.0;
-const float CV_GAIN_MAX = 5.0; 
+const float CV_GAIN_MIN = 0;
+const float CV_GAIN_MAX = 5.0;
 
 void setup() {
   midiA.begin(MIDI_CH);
   pinMode(CV_PIN_RING, INPUT_PULLUP);
+  pinMode(LED_PIN, OUTPUT);
+
   Serial.begin(9600);
+}
+
+void updateLed(int midiValue) {
+  Serial.println(midiValue);
+  // 0-127 を 0-255 に変換して PWM に反映
+  int pwm = map(midiValue, 0, 127, 0, 255);
+  analogWrite(LED_PIN, pwm);
 }
 
 void loop() {
   unsigned long now = millis();
+  int midiValue = 0;
 
   if (lastCvReadAt < now - readDuration) {
 
-    int cvRaw = analogRead(CV_PIN_TIP);           
-    int cvGainPot = analogRead(CV_GAIN_POT_PIN);  
-    int manualModPot = analogRead(MANUAL_MOD_POT_PIN); 
+    int cvRaw = analogRead(CV_PIN_TIP);
+    int cvGainPot = analogRead(CV_GAIN_POT_PIN);
+    int manualModPot = analogRead(MANUAL_MOD_POT_PIN);
 
     float gain = CV_GAIN_MIN + (CV_GAIN_MAX - CV_GAIN_MIN) * (cvGainPot / 1023.0);
     float cvScaled = cvRaw * gain;
 
-    float combined = cvScaled + (float) manualModPot;
+    float combined = cvScaled + (float)manualModPot;
     if (combined > 1023) combined = 1023;
 
-    int midiValue = map((int)combined, 0, 1023, 0, 127);
+    midiValue = map((int)combined, 0, 1023, 0, 127);
 
     midiA.sendControlChange(1, midiValue, MIDI_CH);
-    Serial.println(midiValue);
 
     lastCvReadAt = now;
   }
@@ -53,4 +62,6 @@ void loop() {
   } else {
     // connected
   }
+
+  updateLed(midiValue);
 }

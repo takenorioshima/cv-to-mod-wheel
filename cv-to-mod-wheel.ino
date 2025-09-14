@@ -3,17 +3,21 @@
 
 const int CV_PIN_TIP = A0;
 const int CV_PIN_RING = 4;
+const int MANUAL_MOD_POT_PIN = A1;
+const int CV_GAIN_POT_PIN = A2;
 
 const int RX_PIN = 2;
 const int TX_PIN = 3;
 const int MIDI_CH = 1;
 
 SoftwareSerial softSerial(RX_PIN, TX_PIN);
-MIDI_CREATE_INSTANCE(SoftwareSerial, softSerial, midiA)
+MIDI_CREATE_INSTANCE(SoftwareSerial, softSerial, midiA);
 
-int cvValue = 0;
 unsigned long lastCvReadAt = 0;
 unsigned long readDuration = 10;
+
+const float CV_GAIN_MIN = 1.0;
+const float CV_GAIN_MAX = 5.0; 
 
 void setup() {
   midiA.begin(MIDI_CH);
@@ -24,19 +28,29 @@ void setup() {
 void loop() {
   unsigned long now = millis();
 
-  // Read CV Value
   if (lastCvReadAt < now - readDuration) {
-    cvValue = analogRead(CV_PIN_TIP);
-    Serial.println(cvValue);
-    int midiValue = map(cvValue, 0, 1023, 0, 127);
+
+    int cvRaw = analogRead(CV_PIN_TIP);           
+    int cvGainPot = analogRead(CV_GAIN_POT_PIN);  
+    int manualModPot = analogRead(MANUAL_MOD_POT_PIN); 
+
+    float gain = CV_GAIN_MIN + (CV_GAIN_MAX - CV_GAIN_MIN) * (cvGainPot / 1023.0);
+    float cvScaled = cvRaw * gain;
+
+    float combined = cvScaled + (float) manualModPot;
+    if (combined > 1023) combined = 1023;
+
+    int midiValue = map((int)combined, 0, 1023, 0, 127);
+
     midiA.sendControlChange(1, midiValue, MIDI_CH);
+    Serial.println(midiValue);
+
     lastCvReadAt = now;
   }
 
-  // Check if CV cable is plugged in
   if (digitalRead(CV_PIN_RING) == HIGH) {
-    Serial.println("disconnected");
+    // disconnected
   } else {
-    Serial.println("connected");
+    // connected
   }
 }

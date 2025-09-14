@@ -15,6 +15,7 @@ MIDI_CREATE_INSTANCE(SoftwareSerial, softSerial, midiA);
 
 unsigned long lastCvReadAt = 0;
 unsigned long readDuration = 10;
+float rawCombinedValue = 0;
 
 const float CV_GAIN_MIN = 0;
 const float CV_GAIN_MAX = 5.0;
@@ -27,10 +28,9 @@ void setup() {
   Serial.begin(9600);
 }
 
-void updateLed(int midiValue) {
-  Serial.println(midiValue);
-  // 0-127 を 0-255 に変換して PWM に反映
-  int pwm = map(midiValue, 0, 127, 0, 255);
+void updateLed() {
+  Serial.println(rawCombinedValue);
+  int pwm = map(rawCombinedValue, 0, 1023, 0, 255);
   analogWrite(LED_PIN, pwm);
 }
 
@@ -47,10 +47,10 @@ void loop() {
     float gain = CV_GAIN_MIN + (CV_GAIN_MAX - CV_GAIN_MIN) * (cvGainPot / 1023.0);
     float cvScaled = cvRaw * gain;
 
-    float combined = cvScaled + (float)manualModPot;
-    if (combined > 1023) combined = 1023;
+    rawCombinedValue = cvScaled + (float)manualModPot;
+    if (rawCombinedValue > 1023) rawCombinedValue = 1023;
 
-    midiValue = map((int)combined, 0, 1023, 0, 127);
+    midiValue = map((int)rawCombinedValue, 0, 1023, 0, 127);
 
     midiA.sendControlChange(1, midiValue, MIDI_CH);
 
@@ -63,5 +63,5 @@ void loop() {
     // connected
   }
 
-  updateLed(midiValue);
+  updateLed();
 }
